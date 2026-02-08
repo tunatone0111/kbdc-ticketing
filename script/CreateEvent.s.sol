@@ -6,7 +6,7 @@ import {TicketFactory} from "../src/TicketFactory.sol";
 import {Ticket} from "../src/Ticket.sol";
 
 contract CreateEventScript is Script {
-    uint256 public constant BATCH_SIZE = 5000;
+    uint256 public constant BATCH_SIZE = 500;
 
     function run() external {
         address factory = vm.envAddress("FACTORY");

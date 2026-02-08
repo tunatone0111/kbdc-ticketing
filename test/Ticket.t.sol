@@ -155,6 +155,65 @@ contract TicketTest is Test {
         ticket.setBaseURI("https://evil.com/");
     }
 
+    function testGetSeatStatuses() public {
+        ticket.preMint(10);
+
+        // All available
+        bool[] memory statuses = ticket.getSeatStatuses(1, 10);
+        assertEq(statuses.length, 10);
+        for (uint256 i = 0; i < 10; i++) {
+            assertTrue(statuses[i]);
+        }
+
+        // Claim seats 1, 3, 5
+        address[] memory users = new address[](3);
+        uint256[] memory seats = new uint256[](3);
+        users[0] = alice;
+        users[1] = bob;
+        users[2] = makeAddr("carol");
+        seats[0] = 1;
+        seats[1] = 3;
+        seats[2] = 5;
+
+        for (uint256 i = 0; i < 3; i++) {
+            token.mint(users[i], PRICE);
+            vm.startPrank(users[i]);
+            token.approve(address(ticket), PRICE);
+            ticket.claim(seats[i]);
+            vm.stopPrank();
+        }
+
+        statuses = ticket.getSeatStatuses(1, 10);
+        assertFalse(statuses[0]); // seat 1 claimed
+        assertTrue(statuses[1]); // seat 2 available
+        assertFalse(statuses[2]); // seat 3 claimed
+        assertTrue(statuses[3]); // seat 4 available
+        assertFalse(statuses[4]); // seat 5 claimed
+        assertTrue(statuses[5]); // seat 6 available
+    }
+
+    function testGetSeatStatusesOutOfRange() public {
+        ticket.preMint(10);
+
+        // Query beyond minted range: should return false for unminted
+        bool[] memory statuses = ticket.getSeatStatuses(8, 15);
+        assertEq(statuses.length, 8);
+        assertTrue(statuses[0]); // seat 8
+        assertTrue(statuses[1]); // seat 9
+        assertTrue(statuses[2]); // seat 10
+        assertFalse(statuses[3]); // seat 11 (not minted)
+        assertFalse(statuses[7]); // seat 15 (not minted)
+    }
+
+    function testGetSeatStatusesInvalidRange() public {
+        ticket.preMint(10);
+        vm.expectRevert("Invalid range");
+        ticket.getSeatStatuses(5, 3);
+
+        vm.expectRevert("Invalid range");
+        ticket.getSeatStatuses(0, 5);
+    }
+
     function testConcurrencyMock() public {
         uint256 numClaims = 50;
         ticket.preMint(numClaims);
